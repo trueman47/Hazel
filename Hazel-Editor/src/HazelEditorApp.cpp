@@ -4,23 +4,24 @@
 #include "EditorLayer.h"
 
 namespace Hazel {
-	class HazelEditorApp : public Hazel::Application
+
+	class Hazelnut : public Application
 	{
 	public:
-		HazelEditorApp()
+		Hazelnut(ApplicationCommandLineArgs args)
+			: Application("Hazelnut", args)
 		{
-			//PushLayer(new ExampleLayer());
-			//PushLayer(new GameLayer());
 			PushLayer(new EditorLayer());
 		}
 
-		~HazelEditorApp()
+		~Hazelnut()
 		{
 		}
 	};
 
-	Hazel::Application* Hazel::CreateApplication()
+	Application* CreateApplication(ApplicationCommandLineArgs args)
 	{
-		return new HazelEditorApp();
+		return new Hazelnut(args);
 	}
+
 }
