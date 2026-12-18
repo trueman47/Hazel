@@ -23,6 +23,7 @@ IncludeDir["ImGuizmo"] = "%{wks.location}/Hazel/vendor/ImGuizmo"
 IncludeDir["shaderc"] = "%{wks.location}/Hazel/vendor/shaderc/include"
 IncludeDir["SPIRV_Cross"] = "%{wks.location}/Hazel/vendor/SPIRV-Cross"
 IncludeDir["VulkanSDK"] = "%{VULKAN_SDK}/Include"
+IncludeDir["Box2D"] = "%{wks.location}/Hazel/vendor/Box2D/include"
 
 LibraryDir = {}
 
@@ -46,6 +47,7 @@ include "Hazel/vendor/glfw"
 include "Hazel/vendor/Glad"
 include "Hazel/vendor/imgui"
 include "Hazel/vendor/yaml-cpp"
+include "Hazel/vendor/Box2D"
 
 project "Hazel"
 	location "Hazel"
@@ -90,11 +92,13 @@ project "Hazel"
 		"%{IncludeDir.entt}",
 		"%{IncludeDir.yaml_cpp}",
 		"%{IncludeDir.ImGuizmo}",
-		"%{IncludeDir.VulkanSDK}"
+		"%{IncludeDir.VulkanSDK}",
+		"%{IncludeDir.Box2D}",
 	}
 	
 	links
 	{
+		"Box2D",
 		"GLFW",
 		"Glad",
 		"Imgui",
