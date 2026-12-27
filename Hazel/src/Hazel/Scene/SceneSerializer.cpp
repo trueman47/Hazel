@@ -217,6 +217,17 @@ namespace Hazel {
 			out << YAML::EndMap; // CircleRendererComponent
 		}
 
+		if (entity.HasComponent<Primitive3DRendererComponent>())
+		{
+			out << YAML::Key << "Primitive3DRendererComponent";
+			out << YAML::BeginMap; // Primitive3DRendererComponent
+
+			auto& primitive3DRendererComponent = entity.GetComponent<Primitive3DRendererComponent>();
+			out << YAML::Key << "Color" << YAML::Value << primitive3DRendererComponent.Color;
+
+			out << YAML::EndMap; // Primitive3DRendererComponent
+		}
+
 		if (entity.HasComponent<Rigidbody2DComponent>())
 		{
 			out << YAML::Key << "Rigidbody2DComponent";
@@ -353,6 +364,13 @@ namespace Hazel {
 					crc.Color = circleRendererComponent["Color"].as<glm::vec4>();
 					crc.Thickness = circleRendererComponent["Thickness"].as<float>();
 					crc.Fade = circleRendererComponent["Fade"].as<float>();
+				}
+
+				auto primitive3DRendererComponent = entity["Primitive3DRendererComponent"];
+				if (primitive3DRendererComponent)
+				{
+					auto& pc = deserializedEntity.AddComponent<Primitive3DRendererComponent>();
+					pc.Color = primitive3DRendererComponent["Color"].as<glm::vec4>();
 				}
 
 				auto rigidbody2DComponent = entity["Rigidbody2DComponent"];

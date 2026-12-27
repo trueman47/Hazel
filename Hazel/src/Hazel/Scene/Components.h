@@ -74,6 +74,20 @@ namespace Hazel {
 		CircleRendererComponent() = default;
 		CircleRendererComponent(const CircleRendererComponent&) = default;
 	};
+
+	struct Primitive3DRendererComponent
+	{
+		glm::vec4 Color{ 1.0f, 1.0f, 1.0f, 1.0f };
+		Ref<Texture2D> Texture;
+		float TilingFactor = 1.0f;
+
+		Primitive3DRendererComponent() = default;
+		Primitive3DRendererComponent(const Primitive3DRendererComponent&) = default;
+		Primitive3DRendererComponent(const glm::vec4& color)
+			: Color(color) {
+		}
+	};
+
 	struct CameraComponent
 	{
 		SceneCamera Camera;

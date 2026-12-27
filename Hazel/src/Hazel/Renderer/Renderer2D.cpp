@@ -9,6 +9,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include "Hazel/Math/PrimitivesGenerator.hpp"
+
 namespace Hazel {
 
 	struct QuadVertex
@@ -44,6 +46,18 @@ namespace Hazel {
 		int EntityID;
 	};
 
+	struct Primitive3DVertex
+	{
+		glm::vec3 Position;
+		glm::vec4 Color;
+		glm::vec2 TexCoord;
+		float TexIndex;
+		float TilingFactor;
+
+		// Editor-only
+		int EntityID;
+	};
+
 	struct Renderer2DData
 	{
 		static const uint32_t MaxQuads = 20000;
@@ -60,6 +74,10 @@ namespace Hazel {
 		Ref<VertexBuffer> CircleVertexBuffer;
 		Ref<Shader> CircleShader;
 
+		Ref<VertexArray> Primitive3DVertexArray;
+		Ref<VertexBuffer> Primitive3DVertexBuffer;
+		Ref<Shader> Primitive3DShader;
+
 		Ref<VertexArray> LineVertexArray;
 		Ref<VertexBuffer> LineVertexBuffer;
 		Ref<Shader> LineShader;
@@ -72,6 +90,10 @@ namespace Hazel {
 		CircleVertex* CircleVertexBufferBase = nullptr;
 		CircleVertex* CircleVertexBufferPtr = nullptr;
 
+		uint32_t Primitive3DIndexCount = 0, Primitive3DVertexCount = 0;
+		Primitive3DVertex* Primitive3DVertexBufferBase = nullptr;
+		Primitive3DVertex* Primitive3DVertexBufferPtr = nullptr;
+
 		uint32_t LineVertexCount = 0;
 		LineVertex* LineVertexBufferBase = nullptr;
 		LineVertex* LineVertexBufferPtr = nullptr;
@@ -82,6 +104,8 @@ namespace Hazel {
 		uint32_t TextureSlotIndex = 1; // 0 = white texture
 
 		glm::vec4 QuadVertexPositions[4];
+
+		glm::vec4 Primitive3DVertexPositions[2000];
 
 		Renderer2D::Statistics Stats;
 
@@ -162,6 +186,32 @@ namespace Hazel {
 		s_Data.LineVertexArray->AddVertexBuffer(s_Data.LineVertexBuffer);
 		s_Data.LineVertexBufferBase = new LineVertex[s_Data.MaxVertices];
 
+		// Primitives 3D
+
+		s_Data.Primitive3DVertexArray = VertexArray::Create();
+		s_Data.Primitive3DVertexBuffer = VertexBuffer::Create(s_Data.MaxVertices * sizeof(Primitive3DVertex));
+		s_Data.Primitive3DVertexBuffer->SetLayout({
+			{ ShaderDataType::Float3, "a_Position"     },
+			{ ShaderDataType::Float4, "a_Color"        },
+			{ ShaderDataType::Float2, "a_TexCoord"     },
+			{ ShaderDataType::Float,  "a_TexIndex"     },
+			{ ShaderDataType::Float,  "a_TilingFactor" },
+			{ ShaderDataType::Int,    "a_EntityID"     }
+			});
+
+		auto [vertices, indices] =
+			PrimitivesGenerator::CreateBox(1.0f, 1.0f, 1.0f);
+
+		auto primIB = IndexBuffer::Create(
+			indices.data(),
+			static_cast<uint32_t>(indices.size())
+		);
+
+		s_Data.Primitive3DVertexArray->AddVertexBuffer(s_Data.Primitive3DVertexBuffer);
+		s_Data.Primitive3DVertexArray->SetIndexBuffer(primIB); 
+		s_Data.Primitive3DVertexBufferBase = new Primitive3DVertex[s_Data.MaxVertices];
+
+
 		s_Data.WhiteTexture = Texture2D::Create(1, 1);
 		uint32_t whiteTextureData = 0xffffffff;
 		s_Data.WhiteTexture->SetData(&whiteTextureData, sizeof(uint32_t));
@@ -173,6 +223,7 @@ namespace Hazel {
 		s_Data.QuadShader = Shader::Create("assets/shaders/Renderer2D_Quad.glsl");
 		s_Data.CircleShader = Shader::Create("assets/shaders/Renderer2D_Circle.glsl");
 		s_Data.LineShader = Shader::Create("assets/shaders/Renderer2D_Line.glsl");
+		s_Data.Primitive3DShader = Shader::Create("assets/shaders/Renderer2D_Quad.glsl");
 
 		// Set first texture slot to 0
 		s_Data.TextureSlots[0] = s_Data.WhiteTexture;
@@ -182,6 +233,20 @@ namespace Hazel {
 		s_Data.QuadVertexPositions[2] = { 0.5f,  0.5f, 0.0f, 1.0f };
 		s_Data.QuadVertexPositions[3] = { -0.5f,  0.5f, 0.0f, 1.0f };
 
+		s_Data.Primitive3DVertexCount = vertices.size() / 6;
+
+		for (size_t i = 0; i < s_Data.Primitive3DVertexCount; i++)
+		{
+			size_t offset = i * 6;
+
+			s_Data.Primitive3DVertexPositions[i] = glm::vec4(
+				vertices[offset],
+				vertices[offset + 1],
+				vertices[offset + 2],
+				1.0f
+			);
+		}
+
 		s_Data.CameraUniformBuffer = UniformBuffer::Create(sizeof(Renderer2DData::CameraData), 0);
 	}
 
@@ -190,6 +255,7 @@ namespace Hazel {
 		HZ_PROFILE_FUNCTION();
 
 		delete[] s_Data.QuadVertexBufferBase;
+		delete[] s_Data.Primitive3DVertexBufferBase;
 	}
 
 	void Renderer2D::BeginScene(const OrthographicCamera& camera)
@@ -240,6 +306,9 @@ namespace Hazel {
 		s_Data.LineVertexCount = 0;
 		s_Data.LineVertexBufferPtr = s_Data.LineVertexBufferBase;
 
+		s_Data.Primitive3DIndexCount = 0;
+		s_Data.Primitive3DVertexBufferPtr = s_Data.Primitive3DVertexBufferBase;
+
 		s_Data.TextureSlotIndex = 1;
 	}
 
@@ -277,6 +346,20 @@ namespace Hazel {
 			s_Data.LineShader->Bind();
 			RenderCommand::SetLineWidth(s_Data.LineWidth);
 			RenderCommand::DrawLines(s_Data.LineVertexArray, s_Data.LineVertexCount);
+			s_Data.Stats.DrawCalls++;
+		}
+
+		if (s_Data.Primitive3DIndexCount)
+		{
+			uint32_t dataSize = (uint32_t)((uint8_t*)s_Data.Primitive3DVertexBufferPtr - (uint8_t*)s_Data.Primitive3DVertexBufferBase);
+			s_Data.Primitive3DVertexBuffer->SetData(s_Data.Primitive3DVertexBufferBase, dataSize);
+
+			// Bind textures
+			for (uint32_t i = 0; i < s_Data.TextureSlotIndex; i++)
+				s_Data.TextureSlots[i]->Bind(i);
+
+			s_Data.Primitive3DShader->Bind();
+			RenderCommand::DrawIndexed(s_Data.Primitive3DVertexArray, s_Data.Primitive3DIndexCount);
 			s_Data.Stats.DrawCalls++;
 		}
 	}
@@ -447,6 +530,94 @@ namespace Hazel {
 		s_Data.Stats.QuadCount++;
 	}
 
+	void Renderer2D::DrawPrimitive3D(const glm::mat4& transform, const glm::vec4& color, int entityID=-1)
+	{
+		HZ_PROFILE_FUNCTION();
+
+		const size_t primitive3DVertexCount = s_Data.Primitive3DVertexCount;
+		const float textureIndex = 0.0f; // White Texture
+		const glm::vec2 textureCoords[] = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } };
+		const float tilingFactor = 1.0f;
+
+		if (s_Data.Primitive3DIndexCount >= Renderer2DData::MaxIndices)
+			NextBatch();
+
+		for (size_t i = 0; i < primitive3DVertexCount; i++)
+		{
+			s_Data.Primitive3DVertexBufferPtr->Position = transform * s_Data.Primitive3DVertexPositions[i];
+			s_Data.Primitive3DVertexBufferPtr->Color = color;
+			s_Data.Primitive3DVertexBufferPtr->TexCoord = textureCoords[i];
+			s_Data.Primitive3DVertexBufferPtr->TexIndex = textureIndex;
+			s_Data.Primitive3DVertexBufferPtr->TilingFactor = tilingFactor;
+			s_Data.Primitive3DVertexBufferPtr->EntityID = entityID;
+			s_Data.Primitive3DVertexBufferPtr++;
+		}
+
+		s_Data.Primitive3DIndexCount += 36;
+
+		s_Data.Stats.QuadCount++;
+	}
+
+	void Renderer2D::DrawPrimitive3D(const glm::mat4& transform, const Ref<Texture2D>& texture, float tilingFactor, const glm::vec4& tintColor, int entityID)
+	{
+		HZ_PROFILE_FUNCTION();
+
+		const size_t primitive3DVertexCount = s_Data.Primitive3DVertexCount;
+		const glm::vec2 textureCoords[] = 
+		{ { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } ,
+		{ 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } };
+
+		if (s_Data.Primitive3DIndexCount >= Renderer2DData::MaxIndices)
+			NextBatch();
+
+		float textureIndex = 0.0f;
+		for (uint32_t i = 1; i < s_Data.TextureSlotIndex; i++)
+		{
+			if (*s_Data.TextureSlots[i] == *texture)
+			{
+				textureIndex = (float)i;
+				break;
+			}
+		}
+
+		if (textureIndex == 0.0f)
+		{
+			if (s_Data.TextureSlotIndex >= Renderer2DData::MaxTextureSlots)
+				NextBatch();
+
+			textureIndex = (float)s_Data.TextureSlotIndex;
+			s_Data.TextureSlots[s_Data.TextureSlotIndex] = texture;
+			s_Data.TextureSlotIndex++;
+		}
+
+		for (size_t i = 0; i < primitive3DVertexCount; i++)
+		{
+			s_Data.Primitive3DVertexBufferPtr->Position = transform * s_Data.Primitive3DVertexPositions[i];
+			s_Data.Primitive3DVertexBufferPtr->Color = tintColor;
+			s_Data.Primitive3DVertexBufferPtr->TexCoord = textureCoords[i];
+			s_Data.Primitive3DVertexBufferPtr->TexIndex = textureIndex;
+			s_Data.Primitive3DVertexBufferPtr->TilingFactor = tilingFactor;
+			s_Data.Primitive3DVertexBufferPtr->EntityID = entityID;
+			s_Data.Primitive3DVertexBufferPtr++;
+		}
+
+		s_Data.Primitive3DIndexCount += 36;
+
+		s_Data.Stats.QuadCount++;
+	}
+
+	void Renderer2D::DrawCube(const glm::vec3& position, const glm::vec3& size, float rotation, const glm::vec4& color)
+	{
+		HZ_PROFILE_FUNCTION();
+
+		glm::mat4 transform = glm::translate(glm::mat4(1.0f), position)
+			* glm::rotate(glm::mat4(1.0f), glm::radians(rotation), { 0.0f, 0.0f, 1.0f })
+			* glm::scale(glm::mat4(1.0f), { size.x, size.y, size.z });
+
+
+		DrawPrimitive3D(transform, color);
+	}
+
 	void Renderer2D::DrawLine(const glm::vec3& p0, glm::vec3& p1, const glm::vec4& color, int entityID)
 	{
 		s_Data.LineVertexBufferPtr->Position = p0;
@@ -485,6 +656,14 @@ namespace Hazel {
 		DrawLine(lineVertices[1], lineVertices[2], color);
 		DrawLine(lineVertices[2], lineVertices[3], color);
 		DrawLine(lineVertices[3], lineVertices[0], color);
+	}
+
+	void Renderer2D::DrawPrimitive3DSprite(const glm::mat4& transform, Primitive3DRendererComponent& src, int entityID)
+	{
+		if (src.Texture)
+			DrawPrimitive3D(transform, src.Texture, src.TilingFactor, src.Color, entityID);
+		else
+			DrawPrimitive3D(transform, src.Color, entityID);
 	}
 
 	void Renderer2D::DrawSprite(const glm::mat4& transform, SpriteRendererComponent& src, int entityID)

@@ -85,6 +85,7 @@ namespace Hazel {
 		CopyComponent<TransformComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<SpriteRendererComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<CircleRendererComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<Primitive3DRendererComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<CameraComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<NativeScriptComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<Rigidbody2DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
@@ -241,6 +242,17 @@ namespace Hazel {
 				}
 			}
 
+			// Draw primitives
+			{
+				auto view = m_Registry.view<TransformComponent, Primitive3DRendererComponent>();
+				for (auto entity : view)
+				{
+					auto [transform, primitive] = view.get<TransformComponent, Primitive3DRendererComponent>(entity);
+
+					Renderer2D::DrawPrimitive3DSprite(transform.GetTransform(), primitive, (int)entity);
+				}
+			}
+
 			Renderer2D::EndScene();
 		}
 
@@ -272,8 +284,19 @@ namespace Hazel {
 			}
 		}
 
-		Renderer2D::DrawLine(glm::vec3(0.0f), glm::vec3(5.0f),glm::vec4(1,0,1,1));
+		// Draw primitives
+		{
+			auto view = m_Registry.view<TransformComponent, Primitive3DRendererComponent>();
+			for (auto entity : view)
+			{
+				auto [transform, primitive] = view.get<TransformComponent, Primitive3DRendererComponent>(entity);
+
+				Renderer2D::DrawPrimitive3DSprite(transform.GetTransform(), primitive, (int)entity);
+			}
+		}
+		/*Renderer2D::DrawLine(glm::vec3(0.0f), glm::vec3(5.0f),glm::vec4(1,0,1,1));
 		Renderer2D::DrawRect(glm::vec3(0.0f), glm::vec3(1.0f), glm::vec4(1, 1, 1, 1));
+		Renderer2D::DrawCube(glm::vec3(0.0f), glm::vec3(1.0f), 0.0f, glm::vec4(0, 1, 0, 1));*/
 
 		Renderer2D::EndScene();
 	}
@@ -302,6 +325,7 @@ namespace Hazel {
 		CopyComponentIfExists<TransformComponent>(newEntity, entity);
 		CopyComponentIfExists<SpriteRendererComponent>(newEntity, entity);
 		CopyComponentIfExists<CircleRendererComponent>(newEntity, entity);
+		CopyComponentIfExists<Primitive3DRendererComponent>(newEntity, entity);
 		CopyComponentIfExists<CameraComponent>(newEntity, entity);
 		CopyComponentIfExists<NativeScriptComponent>(newEntity, entity);
 		CopyComponentIfExists<Rigidbody2DComponent>(newEntity, entity);
@@ -350,6 +374,11 @@ namespace Hazel {
 
 	template<>
 	void Scene::OnComponentAdded<CircleRendererComponent>(Entity entity, CircleRendererComponent& component)
+	{
+	}
+
+	template<>
+	void Scene::OnComponentAdded<Primitive3DRendererComponent>(Entity entity, Primitive3DRendererComponent& component)
 	{
 	}
 
