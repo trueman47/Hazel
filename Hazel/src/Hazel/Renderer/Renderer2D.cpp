@@ -49,11 +49,11 @@ namespace Hazel {
 	struct Primitive3DVertex
 	{
 		glm::vec3 Position;
+		glm::vec3 Normal;
 		glm::vec4 Color;
 		glm::vec2 TexCoord;
 		float TexIndex;
 		float TilingFactor;
-
 		// Editor-only
 		int EntityID;
 	};
@@ -106,6 +106,7 @@ namespace Hazel {
 		glm::vec4 QuadVertexPositions[4];
 
 		glm::vec4 Primitive3DVertexPositions[2000];
+		glm::vec4 Primitive3DVertexNormals[2000];
 
 		Renderer2D::Statistics Stats;
 
@@ -192,6 +193,7 @@ namespace Hazel {
 		s_Data.Primitive3DVertexBuffer = VertexBuffer::Create(s_Data.MaxVertices * sizeof(Primitive3DVertex));
 		s_Data.Primitive3DVertexBuffer->SetLayout({
 			{ ShaderDataType::Float3, "a_Position"     },
+			{ ShaderDataType::Float3, "a_Normal"       },
 			{ ShaderDataType::Float4, "a_Color"        },
 			{ ShaderDataType::Float2, "a_TexCoord"     },
 			{ ShaderDataType::Float,  "a_TexIndex"     },
@@ -200,7 +202,7 @@ namespace Hazel {
 			});
 
 		auto [vertices, indices] =
-			PrimitivesGenerator::CreateTorus(10.0f,5.0f);
+			PrimitivesGenerator::CreateCylinder(1.0f,1.0f,5.0f,20,20);
 		s_Data.InitPrimitive3DIndexCount = indices.size();
 		auto primIB = IndexBuffer::Create(
 			indices.data(),
@@ -223,7 +225,7 @@ namespace Hazel {
 		s_Data.QuadShader = Shader::Create("assets/shaders/Renderer2D_Quad.glsl");
 		s_Data.CircleShader = Shader::Create("assets/shaders/Renderer2D_Circle.glsl");
 		s_Data.LineShader = Shader::Create("assets/shaders/Renderer2D_Line.glsl");
-		s_Data.Primitive3DShader = Shader::Create("assets/shaders/Renderer2D_Quad.glsl");
+		s_Data.Primitive3DShader = Shader::Create("assets/shaders/Renderer3D.glsl");
 
 		// Set first texture slot to 0
 		s_Data.TextureSlots[0] = s_Data.WhiteTexture;
@@ -243,6 +245,13 @@ namespace Hazel {
 				vertices[offset],
 				vertices[offset + 1],
 				vertices[offset + 2],
+				1.0f
+			);
+
+			s_Data.Primitive3DVertexNormals[i] = glm::vec4(
+				vertices[offset + 3],
+				vertices[offset + 4],
+				vertices[offset + 5],
 				1.0f
 			);
 		}
@@ -359,6 +368,16 @@ namespace Hazel {
 				s_Data.TextureSlots[i]->Bind(i);
 
 			s_Data.Primitive3DShader->Bind();
+	
+			glm::vec3 lightColor = glm::vec3(1.0f, 1.0f, 1.0f);
+			glm::mat4 gWorld = glm::mat4(1.0f);
+			float lightIntensity = 1.0f;
+			s_Data.Primitive3DShader->SetFloat3("gDirectionalLightColor", lightColor);
+			s_Data.Primitive3DShader->SetFloat("gDirectionalLightAmbientIntensity", lightIntensity);
+			s_Data.Primitive3DShader->SetMat4("gWorld", gWorld);
+			s_Data.Primitive3DShader->SetFloat3("gDirectionalLightDirection", glm::vec3(1.0f, 0.0f, 0.0f));
+			s_Data.Primitive3DShader->SetFloat("gDirectionalLightDiffuseIntensity", 0.75f);
+
 			RenderCommand::DrawIndexed(s_Data.Primitive3DVertexArray, s_Data.Primitive3DIndexCount);
 			s_Data.Stats.DrawCalls++;
 		}
@@ -545,6 +564,7 @@ namespace Hazel {
 		for (size_t i = 0; i < primitive3DVertexCount; i++)
 		{
 			s_Data.Primitive3DVertexBufferPtr->Position = transform * s_Data.Primitive3DVertexPositions[i];
+			s_Data.Primitive3DVertexBufferPtr->Normal = transform * s_Data.Primitive3DVertexNormals[i];
 			s_Data.Primitive3DVertexBufferPtr->Color = color;
 			s_Data.Primitive3DVertexBufferPtr->TexCoord = textureCoords[i];
 			s_Data.Primitive3DVertexBufferPtr->TexIndex = textureIndex;
@@ -552,6 +572,12 @@ namespace Hazel {
 			s_Data.Primitive3DVertexBufferPtr->EntityID = entityID;
 			s_Data.Primitive3DVertexBufferPtr++;
 		}
+
+		glm::vec3 lightColor = glm::vec3(1.0f, 1.0f, 1.0f);
+		float lightIntensity = 0.5f;
+
+		//s_Data.Primitive3DShader->SetFloat3("gDirectionalLightColor", lightColor);
+		//s_Data.Primitive3DShader->SetFloat("gDirectionalLightAmbientIntensity", lightIntensity);
 
 		s_Data.Primitive3DIndexCount += s_Data.InitPrimitive3DIndexCount;
 
@@ -595,6 +621,7 @@ namespace Hazel {
 		for (size_t i = 0; i < primitive3DVertexCount; i++)
 		{
 			s_Data.Primitive3DVertexBufferPtr->Position = transform * s_Data.Primitive3DVertexPositions[i];
+			s_Data.Primitive3DVertexBufferPtr->Normal = transform * s_Data.Primitive3DVertexNormals[i];
 			s_Data.Primitive3DVertexBufferPtr->Color = tintColor;
 			s_Data.Primitive3DVertexBufferPtr->TexCoord = textureCoords[i];
 			s_Data.Primitive3DVertexBufferPtr->TexIndex = textureIndex;
@@ -603,6 +630,13 @@ namespace Hazel {
 			s_Data.Primitive3DVertexBufferPtr++;
 		}
 
+		/*
+		glm::vec3 lightColor = glm::vec3(1.0f, 1.0f, 1.0f);
+		float lightIntensity = 0.5f;
+
+		s_Data.Primitive3DShader->SetFloat3("gDirectionalLightColor", lightColor);
+		s_Data.Primitive3DShader->SetFloat("gDirectionalLightAmbientIntensity", lightIntensity);
+		*/
 		s_Data.Primitive3DIndexCount += s_Data.InitPrimitive3DIndexCount;
 
 		s_Data.Stats.QuadCount++;
