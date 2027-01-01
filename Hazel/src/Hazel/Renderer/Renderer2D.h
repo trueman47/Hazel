@@ -54,6 +54,8 @@ namespace Hazel {
 		static float GetLineWidth();
 		static void SetLineWidth(float width);
 
+		static void SetWireFrameMode();
+		static void SetFillMode();
 		// Stats
 		struct Statistics
 		{

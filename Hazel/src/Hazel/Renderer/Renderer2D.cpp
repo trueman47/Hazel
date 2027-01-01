@@ -90,7 +90,7 @@ namespace Hazel {
 		CircleVertex* CircleVertexBufferBase = nullptr;
 		CircleVertex* CircleVertexBufferPtr = nullptr;
 
-		uint32_t Primitive3DIndexCount = 0, Primitive3DVertexCount = 0;
+		uint32_t Primitive3DIndexCount = 0, Primitive3DVertexCount = 0, InitPrimitive3DIndexCount = 0;
 		Primitive3DVertex* Primitive3DVertexBufferBase = nullptr;
 		Primitive3DVertex* Primitive3DVertexBufferPtr = nullptr;
 
@@ -200,8 +200,8 @@ namespace Hazel {
 			});
 
 		auto [vertices, indices] =
-			PrimitivesGenerator::CreateBox(1.0f, 1.0f, 1.0f);
-
+			PrimitivesGenerator::CreateTorus(10.0f,5.0f);
+		s_Data.InitPrimitive3DIndexCount = indices.size();
 		auto primIB = IndexBuffer::Create(
 			indices.data(),
 			static_cast<uint32_t>(indices.size())
@@ -553,7 +553,7 @@ namespace Hazel {
 			s_Data.Primitive3DVertexBufferPtr++;
 		}
 
-		s_Data.Primitive3DIndexCount += 36;
+		s_Data.Primitive3DIndexCount += s_Data.InitPrimitive3DIndexCount;
 
 		s_Data.Stats.QuadCount++;
 	}
@@ -563,9 +563,11 @@ namespace Hazel {
 		HZ_PROFILE_FUNCTION();
 
 		const size_t primitive3DVertexCount = s_Data.Primitive3DVertexCount;
-		const glm::vec2 textureCoords[] = 
+		/*const glm::vec2 textureCoords[] = 
 		{ { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } ,
-		{ 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } };
+		{ 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } };*/
+		const glm::vec2 textureCoords[] =
+		{ { 0.0f, 0.0f }, { 1.0f, 0.0f },  { 0.0f, 1.0f } ,  { 1.0f, 1.0f },{ 1.0f, 0.0f },{ 0.0f, 1.0f } };
 
 		if (s_Data.Primitive3DIndexCount >= Renderer2DData::MaxIndices)
 			NextBatch();
@@ -601,7 +603,7 @@ namespace Hazel {
 			s_Data.Primitive3DVertexBufferPtr++;
 		}
 
-		s_Data.Primitive3DIndexCount += 36;
+		s_Data.Primitive3DIndexCount += s_Data.InitPrimitive3DIndexCount;
 
 		s_Data.Stats.QuadCount++;
 	}
@@ -682,6 +684,16 @@ namespace Hazel {
 	void Renderer2D::SetLineWidth(float width)
 	{
 		s_Data.LineWidth = width;
+	}
+
+	void  Renderer2D::SetWireFrameMode()
+	{
+		RenderCommand::SetWireFrameMode();
+	}
+
+	void  Renderer2D::SetFillMode()
+	{
+		RenderCommand::SetFillMode();
 	}
 
 	void Renderer2D::ResetStats()

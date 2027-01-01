@@ -41,6 +41,15 @@ namespace Hazel {
 		{
 			s_RendererAPI->SetLineWidth(width);
 		}
+
+		static void SetWireFrameMode()
+		{
+			s_RendererAPI->SetWireFrameMode();
+		}
+		static void SetFillMode()
+		{
+			s_RendererAPI->SetFillMode();
+		}
 	private:
 		static Scope<RendererAPI> s_RendererAPI;
 	};
